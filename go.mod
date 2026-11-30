@@ -12,11 +12,11 @@ require (
 	github.com/shouni/go-http-kit v1.13.6
 	github.com/shouni/go-notify v1.6.6
 	github.com/shouni/go-prompt-kit v1.7.3
-	github.com/shouni/go-remote-io v1.13.22
+	github.com/shouni/go-remote-io v1.13.23
 	github.com/shouni/go-serve-kit v1.3.1
 	github.com/shouni/go-utils v1.8.2
 	github.com/shouni/go-voicevox v1.12.8
-	github.com/shouni/go-web-reader v1.8.15
+	github.com/shouni/go-web-reader v1.8.16
 	go.yaml.in/yaml/v3 v3.0.6
 )
 
