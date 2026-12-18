@@ -29,9 +29,10 @@ go test ./internal/pipeline/ -run TestName -v       # a single test
 go run .                                            # start the server (SERVER_ROLE required)
 ```
 
-There is no Makefile. `.github/workflows/ci.yml` runs on pushes and PRs to `main`/`develop` in
-three jobs: build + `go vet` + `gofmt -l` + `go test -race -cover`, then `golangci-lint`
-(config in `.golangci.yml`), then `govulncheck`. `cloudbuild.yaml` builds the image with BuildKit
+There is no Makefile. `.github/workflows/ci.yml` runs on pushes and PRs to `main`/`develop` and
+only calls the shared `shouni/workflows` Go CI (`go-ci.yml@v1`): test (build, `go vet`, `gofmt -l`,
+`go test -shuffle=on -race` with coverage), `golangci-lint` (config in `.golangci.yml`),
+`govulncheck` and fuzz. What each job does and why lives in that repository. `cloudbuild.yaml` builds the image with BuildKit
 caching and deploys it to **both** Cloud Run services; `Dockerfile` produces a `scratch` image
 holding only the static binary, certs and zoneinfo — the prompts, `speakers.json` and the kagome
 dictionary are all compiled in (~54 MB), so nothing else needs to be copied.
@@ -73,52 +74,25 @@ is easy to break by editing.
   siblings make; feeding the queue region to Vertex points it at an endpoint that does not exist.
 - `TASK_AUDIENCE_URL` / `ALLOWED_TASK_SERVICE_ACCOUNTS` — **required for `worker`/`both`**, not
   read at all by `web`. The audience is the worker's own URL; the allowlist holds the *caller's*
-  SA (on a split deployment that is the **web** SA, not the worker's own). Both must be present
-  or `auth.TaskVerifier` is fail-closed, so `BuildHandlers` refuses to start rather than let
-  every task 401. `TASK_AUDIENCE_URL` falls back to `SERVICE_URL` when unset.
+  SA (on a split deployment that is the **web** SA, not the worker's own). Both must be present:
+  gcp-kit's `oidc.New` refuses an empty audience or allowlist, so `BuildHandlers` refuses to start
+  rather than let every task 401. `TASK_AUDIENCE_URL` falls back to `SERVICE_URL` when unset.
 - `VOICEVOX_MAX_PARALLEL_SEGMENTS` / `VOICEVOX_SEGMENT_RATE_LIMIT` / `VOICEVOX_SEGMENT_TIMEOUT` —
-  optional; `4`, `100ms`, `120s`. Throughput is `min(1/rate, parallel ÷ time-per-segment)`, and
-  **measurement says the second term is the binding one**: a 12-segment job took 50s at 0.24
-  segments/sec while the limiter (then 500ms) allowed 2.0/sec, so the rate limit never came into
-  play in that job. **It is not free while it fails to bind, though** — the limiter's burst is 1,
-  so `(parallel - 1) x rate` lands on the head of every batch: the old 500ms cost 3.5s at the
-  parallelism of the time (8), and would still cost 1.5s at today's 4. And "it never binds"
-  turned out to hold only for long scripts. 90 days of the
-  worker's own batch logs (29 batches, `segment_duration_*` against the elapsed time) put a
-  segment anywhere between 1.0s and 35.3s; **13 of the 29 contained a segment under the 4s
-  threshold and 4 averaged under it** — all of them 4-segment jobs that took 4.5-6.4s wall clock
-  for 2.0-3.2s of synthesis. It was cut to `100ms` for that reason, and the gain lands on short
-  scripts, where the stagger was the larger half of the job. Keep it small enough to be invisible: its only job is to
-  avoid opening every connection at once, and lengthening it also widens the window in which a
-  `PIPELINE_TIMEOUT` cancellation lands on segments that never started (go-voicevox counts those
-  as failures, by design). CPU did not saturate either (2.31 of 5 allocated vCPU, memory 0.94 of
-  4 GiB), so the limit sits inside the engine and **neither raising nor lowering the parallelism
-  has a predictable effect — measure before changing it.** **That has since been measured, and
-  parallelism was the knob that moved.** Per-segment progress logs carry both a rune count and a
-  duration, so cost per character can be read off at each effective concurrency: ~4 gives
-  233 ms/char (17.2 chars/sec), 8 gives 430 ms/char (18.6 chars/sec) — **throughput flat, latency
-  doubled**, with 430 ≈ 233 x 2 matching the 8/4 ratio, and CPU p99 at 3.7 of 5 vCPU (the engine
-  holds 4 of those). Synthesis is CPU-bound, so 4 vCPU saturate at 4 in flight; the default is now
-  `4`. The low-concurrency side is only 7 samples (progress logs fire every 5th segment plus the
-  last) and those small batches may have caught `startup_cpu_boost`, which would flatter them —
-  that bias runs against the change, so if elapsed times worsen, put `8` back through the env and
-  measure again. **The env var exists for that reversal, not for infra to tune**: the deployment sets
-  none of these three, deliberately — infra owns the engine's size, the app owns how to feed it.
-  What parallelism does cost is engine
-  memory, and note that the peak does not grow with script length: the in-flight count is capped,
-  so a 200-line script has the same memory peak as a 12-line one and only runs longer. They are
-  env vars rather than constants because the engine's size is decided by the
-  deployment, not here, so
-  throttling to fit it should not need a rebuild. Note this is **unrelated** to Cloud Run's
-  `max_instance_request_concurrency = 1`, which counts *jobs* per instance, not segments per job.
-  go-voicevox logs per-segment avg/min/max at the end of each batch — read that before touching
-  any of the three.
-- `PIPELINE_TIMEOUT` / `TASK_DISPATCH_DEADLINE` — optional; default to `25m` and `30m`. These are
-  the top two rungs of the fleet's timeout ladder
-  (`PIPELINE_TIMEOUT` < dispatch deadline <= Cloud Run timeout). **The smallest wins**, so the
-  point of the app's own limit is to give up *before* Cloud Tasks does — otherwise the process is
-  SIGTERMed mid-job and the failure notification never fires, and the record stays at `running`,
-  so the job is simply lost. `ValidateEssentialConfig` rejects a configuration that inverts them.
+  optional; `4`, `100ms`, `120s` (`Default*` in `internal/config/config.go`). **The measurements
+  behind each value are in the comments on `VoicevoxConfig` and its fields — read them before
+  changing any of the three.** In short: synthesis is CPU-bound, so parallelism is the knob that
+  moves (4 saturates the engine's 4 vCPU; 8 doubled the time per segment for flat throughput), and
+  the rate limit is not a throughput knob but costs `(parallel - 1) x rate` at the head of every
+  batch, so it stays small. **The env vars exist for reversal, not for infra to tune**: the
+  deployment sets none of them — infra owns the engine's size, the app owns how to feed it. This is
+  **unrelated** to Cloud Run's `max_instance_request_concurrency = 1`, which counts *jobs* per
+  instance, not segments per job. go-voicevox logs per-segment avg/min/max at the end of each batch.
+- `PIPELINE_TIMEOUT` / `TASK_DISPATCH_DEADLINE` — **no defaults in the code**: the deployment
+  decides the timeout ladder (`PIPELINE_TIMEOUT` < dispatch deadline <= Cloud Run timeout; the
+  reasoning is in the public-docs worker convention). `TASK_DISPATCH_DEADLINE` is required for
+  every role, and `ValidateEssentialConfig` fails startup when `PIPELINE_TIMEOUT` is not shorter
+  than it — if Cloud Tasks cuts the request first, the process is SIGTERMed mid-job, the record
+  stays at `running` and no failure notification fires.
   `worker.Lifecycle.Timeout` applies the limit to the run alone, and the kit calls `Finish`
   (record + notify) on a **separate, un-cancelled context** — reusing the timed-out one would
   silence the very notification the ladder exists to deliver
@@ -245,9 +219,9 @@ assets/         embedded prompts, speakers.json, HTML templates and static files
   `gcp-kit/auth` accepts alongside the form field; a machine on a Bearer never reaches that check.
   The pre-convention paths (`POST /`, `/history/*`, `/api/*`, `/preview-reading`) are gone; the
   MCP server calls `/jobs` directly. `ALLOWED_M2M_SERVICE_ACCOUNTS` is optional;
-  unset, verification always fails and everything falls through to the session, so the failure
-  mode of forgetting it is "the agent gets redirected to login" (logged by `auth.Protected` as a
-  config error). **`/speakers` exists because the styles are per speaker** — 春日部つむぎ has one
+  unset, `BuildHandlers` drops the bearer method at startup (one Info log line) and every call
+  falls through to the session, so the failure mode of forgetting it is "the agent gets
+  redirected to login". **`/speakers` exists because the styles are per speaker** — 春日部つむぎ has one
   and ずんだもん has eight, an impossible pair is rejected on save, and a client with no way to
   read the list can only guess. `PUT /jobs/{id}/script` saves without synthesizing, since an agent
   may revise several times before spending the minutes once; the browser folds the two into one
@@ -278,13 +252,11 @@ assets/         embedded prompts, speakers.json, HTML templates and static files
 - **`internal/repository` serves the history screens** — `List`, `Load`, `SaveScript`, `HasAudio`,
   `Get`/`Save` (the job record) and `Delete`, which removes the whole job prefix rather than a
   fixed list of names. A record with no title yet leaves the job listed under its ID, so a job
-  that failed before naming anything can
-  still be deleted — and until recently *only in principle*: **a job with no objects at all could
-  not be deleted from anywhere.** `Delete` refused an empty prefix with "not found", the detail
-  screen (which holds the only delete button) 502'd because there was no script to read, and the
-  record therefore sat in the listing forever. `Delete` now removes the record alone when the
-  prefix is empty, and reserves `ErrJobNotFound` for a job that has neither objects nor a record —
-  the two have to stay apart, or a 404 becomes indistinguishable from tidying up a failed job.
+  that failed before naming anything can still be deleted. **A job with no objects at all must
+  stay deletable**: `Delete` removes the record alone when the prefix is empty, and reserves
+  `ErrJobNotFound` for a job that has neither objects nor a record — the two have to stay apart,
+  or a 404 becomes indistinguishable from tidying up a failed job (and the record sits in the
+  listing forever).
   `Load` draws the same line with `ErrScriptNotFound`: it re-asks storage whether the object
   exists rather than reading the backend's error value (the spelling differs per backend), so a
   missing script and an unreadable one land on the state page and a 502 respectively.
@@ -328,10 +300,10 @@ assets/         embedded prompts, speakers.json, HTML templates and static files
   (public-docs worker convention): `Begin` (re-run guard + `running`) → `Validate` (a failure is
   `Permanent`) → `Run` (resolve script → publish: WAV + script upload + optional signed URL) →
   `Finish` (record → notify, on a detached context, for success and failure alike; a panic
-  arrives as `worker.ErrPanicked`). Nothing here recovers, detaches or times out by hand. **There are two outcomes, not three** — the
-  sibling apps notify a "skipped" case for input that has not changed, and ap-voice carried the
-  whole path (port method, pipeline helper, Slack title) with nothing able to trigger it. Note
-  `deadcode` reports such a path as live, because its tests count as callers.
+  arrives as `worker.ErrPanicked`). Nothing here recovers, detaches or times out by hand. **There
+  are two outcomes, not three**: unlike some siblings there is no "skipped" notification, because
+  nothing here can produce one. Do not add a path that only tests call — `deadcode` reports it as
+  live, because tests count as callers.
 - **Script generation and synthesis are separate commands**, and the mapping from `Command` to
   steps lives in one place, `DefaultPlanner.Plan` (`planner.go`): the script's origin is the only
   difference (`ScriptStep` generates, `LoadScriptStep` reads), and `PublishStep` is shared:
@@ -345,12 +317,10 @@ assets/         embedded prompts, speakers.json, HTML templates and static files
     way to audio, so the third value lands on the wanted side of both.
   - `synthesize` — never touches Gemini. It loads the stored script by `JobID`
     (`domain.ScriptStore`), and that is the only way in: **the script is not carried in the task
-    payload**, because a long one can reach Cloud Tasks' 1MB limit. `Request` used to have a
-    `Script` field that the load step preferred when set, and once every enqueue path saved the
-    script and passed the ID alone — including the two that accept a caller's own script, the
-    `POST /jobs` JSON body and the form's script tab — nothing could set it. It went the way the
-    "skipped" notification did, and for the same reason: tests were its only callers.
-    `PublishStep.Run` rewrites the script *and* writes the WAV, so an
+    payload**, because a long one can reach Cloud Tasks' 1MB limit. Every enqueue path saves the
+    script first and passes the job ID alone — including the two that accept a caller's own
+    script, the `POST /jobs` JSON body and the form's script tab — so `Request` has no `Script`
+    field. `PublishStep.Run` rewrites the script *and* writes the WAV, so an
     edited script cannot drift from the audio that was actually spoken. **The script goes
     first**: in the combined command it exists only in memory until then, so writing audio first
     would lose a generated script to a synthesis timeout, leaving nothing to retry from.
@@ -444,10 +414,9 @@ assets/         embedded prompts, speakers.json, HTML templates and static files
   the script covered the same ground at half the resolution. Hence two rules that read as
   redundant but are not: **opening a term is name-plus-explanation, never a generic substitute**,
   and in `_length`, **shortening means fewer topics, not the same topics at lower resolution**.
-- **There is no `direction` field.** It was an emotion tag for downstream video production that
-  nothing ever read — not the engine, not any sibling app. Styles now carry the emotion and
-  actually change the audio, so the tag was removed rather than left as a field the AI spends
-  tokens filling in.
+- **`ScriptLine` has no `direction` field** (not to be confused with the prompts' front-matter
+  `direction`, which is form text). An emotion tag per line was read by nothing — not the engine,
+  not any sibling app — so the AI would only spend tokens filling it in. Do not add one back.
 - **Config and per-run values are separate types.** `config.Config` holds only what the deployment
   target decides, read from the environment with `caarlos0/env` struct tags and grouped into
   sub-structs (`Server`, `Tasks`, `GCP`, `AI`, `Voicevox`, `Notification`, `HTTP`) the way the
