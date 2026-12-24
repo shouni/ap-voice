@@ -7,16 +7,16 @@ require (
 	github.com/caarlos0/env/v11 v11.4.2
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/google/go-cmp v0.7.0
-	github.com/shouni/gcp-kit v1.22.6
+	github.com/shouni/gcp-kit v1.22.7
 	github.com/shouni/genai-kit v1.12.1
 	github.com/shouni/go-http-kit v1.13.7
 	github.com/shouni/go-notify v1.6.7
 	github.com/shouni/go-prompt-kit v1.7.3
-	github.com/shouni/go-remote-io v1.15.1
+	github.com/shouni/go-remote-io v1.15.2
 	github.com/shouni/go-serve-kit v1.3.1
 	github.com/shouni/go-utils v1.8.2
 	github.com/shouni/go-voicevox v1.12.9
-	github.com/shouni/go-web-reader v1.9.5
+	github.com/shouni/go-web-reader v1.9.6
 	go.yaml.in/yaml/v3 v3.0.6
 )
 
