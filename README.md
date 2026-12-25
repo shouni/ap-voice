@@ -189,7 +189,7 @@ sequenceDiagram
     participant Slack as Slack
 
     Note over User, Slack: 1. Write the script (command=generate)
-    User->>Web: POST / (input source, mode, model)
+    User->>Web: POST /jobs (input source, mode, model)
     Web->>Web: Issue a job ID and derive the output location
     Web->>State: Record queued
     Note right of Web: **Before the enqueue.** Otherwise it could overwrite the worker's running
