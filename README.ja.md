@@ -189,7 +189,7 @@ sequenceDiagram
     participant Slack as Slack
 
     Note over User, Slack: 1. 台本を作る (command=generate)
-    User->>Web: POST / （入力ソース・モード・モデル）
+    User->>Web: POST /jobs （入力ソース・モード・モデル）
     Web->>Web: ジョブIDを発行し、出力先を導出
     Web->>State: queued を記録
     Note right of Web: **enqueue より先に**。逆だと Worker の running を上書きしかねません
