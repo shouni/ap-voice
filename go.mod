@@ -11,7 +11,7 @@ require (
 	github.com/shouni/genai-kit v1.12.1
 	github.com/shouni/go-http-kit v1.13.7
 	github.com/shouni/go-notify v1.6.7
-	github.com/shouni/go-prompt-kit v1.7.3
+	github.com/shouni/go-prompt-kit v1.7.4
 	github.com/shouni/go-remote-io v1.15.2
 	github.com/shouni/go-serve-kit v1.3.1
 	github.com/shouni/go-utils v1.8.2
