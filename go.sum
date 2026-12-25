@@ -111,8 +111,8 @@ github.com/shouni/go-http-kit v1.13.7 h1:RijwSQ/c5aQD+D0OVQlGwrHjT1Zr293rbeEyEvm
 github.com/shouni/go-http-kit v1.13.7/go.mod h1:oy5QtK67YRjgZBwFpqkru57yBCKRMsxTDFoW8yCB2dE=
 github.com/shouni/go-notify v1.6.7 h1:uIyPlHyCbWPA8GyXfurhs8CsE3Ov8oHmkjFcD7v+nFY=
 github.com/shouni/go-notify v1.6.7/go.mod h1:C43ArWdd51frFWnRpIpkxJiSROf+GSKraxId3PoqAOs=
-github.com/shouni/go-prompt-kit v1.7.3 h1:aec1GbjE8kLKSIYhu5qLjqX0r2QVmMl71jlnnsTIxQ8=
-github.com/shouni/go-prompt-kit v1.7.3/go.mod h1:rgVraeTobkDqvDBlvATWOHbHPK1SdgYBp7zakB3DrDQ=
+github.com/shouni/go-prompt-kit v1.7.4 h1:Yk2LvcVXT78m7eyj+KQZ58LIdP/OunPaTpoBH1HB8Sc=
+github.com/shouni/go-prompt-kit v1.7.4/go.mod h1:W0oiJXiTE0RhTlT7FDTnmSUAafznBT/6F83UxnOZgKk=
 github.com/shouni/go-remote-io v1.15.2 h1:xOAPk87teaz36++dxrNtuAdatXCr8uDcNzGeBgM+dq0=
 github.com/shouni/go-remote-io v1.15.2/go.mod h1:N3PTP4eor1klJr/PJ9raBLch8+o2iU/p3DlUk/klKl4=
 github.com/shouni/go-serve-kit v1.3.1 h1:JZ8P1KyFIJfGbsug0SbA5yglSz2UiuH1/I5tY39lCLk=
