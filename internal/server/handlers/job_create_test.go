@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -57,6 +58,30 @@ func TestJobCreateJSONRecordsQueuedBeforeEnqueueing(t *testing.T) {
 	// the only way left is to infer the speaker combination from the finished script.
 	if saved.Mode != "tech_solo" {
 		t.Errorf("Mode = %q, want tech_solo", saved.Mode)
+	}
+}
+
+// TestFailedEnqueueIsRecordedAsFailed verifies that a task the queue refused does not stay queued.
+// No worker will ever change it, so it would look in progress forever.
+func TestFailedEnqueueIsRecordedAsFailed(t *testing.T) {
+	t.Parallel()
+
+	var order []string
+	var saved domain.JobStatus
+	h := apiHandler(t, &savingRepo{})
+	h.status = jobstatus.NewRecorder[domain.JobStatus](recordingStore{order: &order, saved: &saved})
+	h.queue = recordingQueue{order: &order, err: errors.New("refused")}
+
+	rec := postJSON(t, h.JobCreate, "/jobs", `{"command":"generate","input_uri":"gs://in/x.txt","mode":"tech_solo"}`)
+
+	if rec.Code != http.StatusBadGateway {
+		t.Fatalf("status = %d, want 502: %s", rec.Code, rec.Body.String())
+	}
+	if len(order) != 3 || order[2] != "status" {
+		t.Errorf("order = %v, want [status enqueue status]", order)
+	}
+	if saved.State != jobstatus.StateFailed || saved.Error != "refused" {
+		t.Errorf("record = %q (%q), want failed (refused)", saved.State, saved.Error)
 	}
 }
 
