@@ -234,6 +234,7 @@ func (h *Handler) submit(ctx context.Context, req domain.Request) (int, error) {
 	}
 	h.recordQueued(ctx, req)
 	if err := h.queue.Enqueue(ctx, req); err != nil {
+		h.recordEnqueueFailure(ctx, req, err)
 		return http.StatusBadGateway, err
 	}
 	return http.StatusAccepted, nil
@@ -257,6 +258,25 @@ func (h *Handler) recordQueued(ctx context.Context, req domain.Request) {
 		// On a regeneration, values this construction cannot know are kept (the list is CarryFrom).
 		next.CarryFrom(prev)
 	})
+}
+
+// recordFailureTimeout bounds the write that turns queued into failed.
+const recordFailureTimeout = 5 * time.Second
+
+// recordEnqueueFailure turns the queued record into failed. No worker will ever pick the job up,
+// so left as queued it would look in progress forever.
+func (h *Handler) recordEnqueueFailure(ctx context.Context, req domain.Request, cause error) {
+	if h.status == nil {
+		return
+	}
+	// Detached: a caller that went away may be the very reason the enqueue failed.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), recordFailureTimeout)
+	defer cancel()
+	h.status.Record(ctx, req.JobID, domain.NewJobStatus(req, jobstatus.StateFailed),
+		func(next, prev *domain.JobStatus) {
+			next.CarryFrom(prev)
+			next.Error = cause.Error()
+		})
 }
 
 // defaultModel returns the head of the list. NewHandler rejects an empty list.

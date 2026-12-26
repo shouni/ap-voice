@@ -90,11 +90,12 @@ func (s recordingStore) Save(_ context.Context, _ string, status domain.JobStatu
 // recordingQueue is a TaskQueue that records the order of enqueues.
 type recordingQueue struct {
 	order *[]string
+	err   error
 }
 
 func (q recordingQueue) Enqueue(context.Context, domain.Request) error {
 	*q.order = append(*q.order, "enqueue")
-	return nil
+	return q.err
 }
 
 // audioRepo is a fake whose audio presence can be swapped.
