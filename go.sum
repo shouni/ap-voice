@@ -40,8 +40,8 @@ github.com/andybalholm/cascadia v1.3.5 h1:RLjq12WJy58dN6eCIQrz0bAGZkztHWsEPFxP53
 github.com/andybalholm/cascadia v1.3.5/go.mod h1:BLRmbRjpEtNKieZOCCvYj4RqN+KRA41GBe/5O+G93kM=
 github.com/caarlos0/env/v11 v11.4.2 h1:fosEVW/SjFBBzATf+buI6vsAfOzXxPrchST/RNzmBWQ=
 github.com/caarlos0/env/v11 v11.4.2/go.mod h1:sH0CUPGS25jkIKlk2q4qs0c+C7y++K7W3crU70JVB/k=
-github.com/cenkalti/backoff/v7 v7.0.3 h1:oJlXCmDgfNcGYViwioz1cZ1kHebejP4OLfJ/gqMQVWA=
-github.com/cenkalti/backoff/v7 v7.0.3/go.mod h1:qcKBGwsu4hpxHtQ8tWYsQ+ifzx2+sS+Xx/3jfe30lI8=
+github.com/cenkalti/backoff/v7 v7.1.0 h1:eqtaQ8cYSj5ciA+AOsvDMZxv1mZCV6Wym647QsFRwvA=
+github.com/cenkalti/backoff/v7 v7.1.0/go.mod h1:qcKBGwsu4hpxHtQ8tWYsQ+ifzx2+sS+Xx/3jfe30lI8=
 github.com/cespare/xxhash/v2 v2.3.0 h1:UL815xU9SqsFlibzuggzjXhog7bL6oX9BbNZnL2UFvs=
 github.com/cespare/xxhash/v2 v2.3.0/go.mod h1:VGX0DQ3Q6kWi7AoAeZDth3/j3BFtOZR5XLFGgcrjCOs=
 github.com/cncf/xds/go v0.0.0-20261218164300-4d933fe32d2f h1:RA6ACwFgSNVywMDmM1E+DaX5KiaHEsEYZDGofjQLHmw=
@@ -107,8 +107,8 @@ github.com/shouni/gcp-kit v1.22.7 h1:yo5q7Vs5aXdBuRqJLjGAozPdJ/mhZe0t90qlwr5KTzM
 github.com/shouni/gcp-kit v1.22.7/go.mod h1:1Nynk3ZGkiLN0oN3VQf/rKDqZ3IToHszO1xpaTm+RA8=
 github.com/shouni/genai-kit v1.12.1 h1:Sr/SZ5Et7Mkuo5gSf92ZF8mzBEIEqbF2gY0v/f/h2HM=
 github.com/shouni/genai-kit v1.12.1/go.mod h1:mtmMnoT5+gVhNFcVt9oDyglKPaUEKtMFPVX6rN4tyf8=
-github.com/shouni/go-http-kit v1.13.7 h1:RijwSQ/c5aQD+D0OVQlGwrHjT1Zr293rbeEyEvmGU5g=
-github.com/shouni/go-http-kit v1.13.7/go.mod h1:oy5QtK67YRjgZBwFpqkru57yBCKRMsxTDFoW8yCB2dE=
+github.com/shouni/go-http-kit v1.13.8 h1:f0F1iSUdhXLFaBKiAv3dJHyGRXc/THhwtp0yd0XnHiw=
+github.com/shouni/go-http-kit v1.13.8/go.mod h1:bPFv2ctwkpXNC8DKV+eAumtBHZFHwlFFOvS8f8J6DQk=
 github.com/shouni/go-notify v1.6.7 h1:uIyPlHyCbWPA8GyXfurhs8CsE3Ov8oHmkjFcD7v+nFY=
 github.com/shouni/go-notify v1.6.7/go.mod h1:C43ArWdd51frFWnRpIpkxJiSROf+GSKraxId3PoqAOs=
 github.com/shouni/go-prompt-kit v1.7.4 h1:Yk2LvcVXT78m7eyj+KQZ58LIdP/OunPaTpoBH1HB8Sc=
